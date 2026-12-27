@@ -24,6 +24,7 @@
 #include <hyprutils/string/VarList.hpp>
 
 #include <algorithm>
+#include <climits>
 #include <dlfcn.h>
 #include <format>
 #include <utility>
@@ -279,11 +280,57 @@ static SDispatchResult toGroup(const std::string& args, bool moveWindow) {
     return go(*N, SUB, AXIS_GROUP, !CUR || *N > CUR->group, moveWindow, g_state.m_rowMode);
 }
 
+// nearest number after / before `from` that isn't in `used`, 0 if there is none in [1, max]
+static int nearestFree(int from, bool forward, int max, const auto& used) {
+    const int STEP = forward ? 1 : -1;
+    for (int n = from + STEP; n >= 1 && n <= max; n += STEP) {
+        if (!used(n))
+            return n;
+    }
+    return 0;
+}
+
+// next / prev: a new sub in the current group, at the nearest free number in that direction
+static SDispatchResult toNewSubRelative(bool forward, bool moveWindow) {
+    const auto CUR = currentPos();
+    if (!CUR)
+        return err("hyprsubs: not on a sub workspace");
+
+    const auto MAP    = layout();
+    const auto TARGET = nearestFree(CUR->sub, forward, INT_MAX / sc<int>(GROUP_SPAN), [&](int s) { return std::ranges::contains(MAP.at(CUR->group), s); });
+    if (!TARGET)
+        return {};
+
+    return go(CUR->group, TARGET, AXIS_SUB, forward, moveWindow);
+}
+
+// next / prev: a new group, at the nearest unused number in that direction
+static SDispatchResult toNewGroup(const std::string& args, bool moveWindow) {
+    const auto ARG = trim(args);
+    if (ARG != "next" && ARG != "prev")
+        return err("hyprsubs: expected next or prev");
+
+    const auto CUR = currentPos();
+    if (!CUR)
+        return err("hyprsubs: not on a sub workspace");
+
+    const bool FORWARD = ARG == "next";
+    const auto MAP     = layout();
+    const auto TARGET  = nearestFree(CUR->group, FORWARD, MAX_GROUP, [&](int g) { return MAP.contains(g); });
+    if (!TARGET)
+        return {};
+
+    return go(TARGET, g_state.m_rowMode ? g_state.m_row : 1, AXIS_GROUP, FORWARD, moveWindow, g_state.m_rowMode);
+}
+
 // SUPER + CTRL (+ SHIFT) + N
 static SDispatchResult toNewSub(const std::string& args, bool moveWindow) {
+    if (const auto ARG = trim(args); ARG == "next" || ARG == "prev")
+        return toNewSubRelative(ARG == "next", moveWindow);
+
     const auto N = parseGroup(args);
     if (!N)
-        return err("hyprsubs: expected a group number (1-99)");
+        return err("hyprsubs: expected next, prev or a group number (1-99)");
 
     const auto CUR = currentPos();
     const auto SUB = g_state.newSubFor(*N, layout());
@@ -294,7 +341,7 @@ static SDispatchResult toNewSub(const std::string& args, bool moveWindow) {
     return go(*N, SUB, AXIS_GROUP, !CUR || *N > CUR->group, moveWindow);
 }
 
-static SDispatchResult groupCycle(const std::string& args) {
+static SDispatchResult groupCycle(const std::string& args, bool moveWindow) {
     const auto ARG = trim(args);
     if (ARG != "next" && ARG != "prev")
         return err("hyprsubs: expected next or prev");
@@ -324,7 +371,7 @@ static SDispatchResult groupCycle(const std::string& args) {
         target        = IT == groups.begin() ? groups.back() : *std::prev(IT);
     }
 
-    return go(target, g_state.lastUsedSub(target, MAP), AXIS_GROUP, FORWARD, false);
+    return go(target, g_state.lastUsedSub(target, MAP), AXIS_GROUP, FORWARD, moveWindow);
 }
 
 static SDispatchResult rowMode(const std::string& args) {
@@ -451,7 +498,10 @@ static const std::vector<std::pair<std::string, ActionFn>> ACTIONS = {
     {"movenewsub", [](std::string a) { return toNewSub(a, true); }},
     {"sub", [](std::string a) { return toSub(a, false); }},
     {"movesub", [](std::string a) { return toSub(a, true); }},
-    {"groupcycle", [](std::string a) { return groupCycle(a); }},
+    {"groupcycle", [](std::string a) { return groupCycle(a, false); }},
+    {"movegroupcycle", [](std::string a) { return groupCycle(a, true); }},
+    {"newgroup", [](std::string a) { return toNewGroup(a, false); }},
+    {"movenewgroup", [](std::string a) { return toNewGroup(a, true); }},
     {"rowmode", [](std::string a) { return rowMode(a); }},
 };
 
@@ -524,7 +574,7 @@ static void registerLua(HANDLE handle) {
     if (!Config::mgr() || Config::mgr()->type() != Config::CONFIG_LUA)
         return;
 
-    registerLuaDispatchers(handle, std::make_index_sequence<8>{});
+    registerLuaDispatchers(handle, std::make_index_sequence<11>{});
     HyprlandAPI::addLuaFunction(handle, "hyprsubs", "run", &luaRun);
     HyprlandAPI::addLuaFunction(handle, "hyprsubs", "state", &luaState);
 

@@ -62,3 +62,30 @@ for i = 1, 9 do
         hl.bind(keys, dispatcher)
     end
 end
+
+-- SUPER + arrow                 left / right: previous / next group, up / down: previous / next sub
+-- SUPER + SHIFT + arrow         same, taking the focused window along
+-- SUPER + CTRL + arrow          new group / sub in that direction
+-- SUPER + CTRL + SHIFT + arrow  new group / sub in that direction, taking the focused window along
+-- These replace the stock directional focus binds. With subs_above = true, swap "prev" and "next"
+-- for up and down.
+local arrows = {
+    left  = { dir = "prev", go = "groupcycle", new = "newgroup" },
+    right = { dir = "next", go = "groupcycle", new = "newgroup" },
+    up    = { dir = "prev", go = "sub",        new = "newsub" },
+    down  = { dir = "next", go = "sub",        new = "newsub" },
+}
+
+for key, a in pairs(arrows) do
+    local binds = {
+        [mainMod .. " + " .. key]                = subs[a.go](a.dir),
+        [mainMod .. " + SHIFT + " .. key]        = subs["move" .. a.go](a.dir),
+        [mainMod .. " + CTRL + " .. key]         = subs[a.new](a.dir),
+        [mainMod .. " + CTRL + SHIFT + " .. key] = subs["move" .. a.new](a.dir),
+    }
+
+    for keys, dispatcher in pairs(binds) do
+        hl.unbind(keys)
+        hl.bind(keys, dispatcher)
+    end
+end

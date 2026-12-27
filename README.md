@@ -93,7 +93,7 @@ If both exist, both are created. If neither does, the Lua one is. Each contains:
 
 - all [plugin options](#configuration) at their defaults,
 - the vertical and 4-finger gestures, plus SUPER + swipe versions that [take the focused window along](#taking-the-focused-window-along),
-- the `SUPER (+ SHIFT / CTRL) + 1–9` binds from [Keyboard](#keyboard), each replacing (unbinding) whatever the key did before.
+- the `SUPER (+ SHIFT / CTRL) + 1–9` and `SUPER (+ SHIFT / CTRL) + arrow` binds from [Keyboard](#keyboard), each replacing (unbinding) whatever the key did before.
 
 Notes:
 
@@ -164,10 +164,21 @@ All actions below are exposed as dispatchers (see [Dispatchers](#dispatchers)); 
 | `SUPER + CTRL + N` | Create a new empty sub at the end of group N and go there | Same |
 | `SUPER + CTRL + SHIFT + N` | Create a new sub at the end of group N, move the focused window there; view follows | Same |
 
+The arrow keys do the same relative to where you are:
+
+| Bind | Left / right | Up / down |
+|---|---|---|
+| `SUPER + arrow` | Previous / next group with windows on this monitor (wrapping) | Previous / next existing sub (wrapping) |
+| `SUPER + SHIFT + arrow` | Same, taking the focused window along | Same, taking the focused window along |
+| `SUPER + CTRL + arrow` | New group at the nearest unused number in that direction | New sub at the nearest free number in that direction |
+| `SUPER + CTRL + SHIFT + arrow` | Same, taking the focused window along | Same, taking the focused window along |
+
+These replace the stock directional focus binds. If there is no free number in that direction (e.g. left of group 1), nothing happens. With `subs_above = true`, swap `prev` and `next` for up and down in the config.
+
 Rules:
 
 - Only the `CTRL` binds create subs from the keyboard. Keyboard navigation never creates subs (trackpad swipes can, see [Swiping past the end](#swiping-past-the-end)).
-- New subs fill the **lowest free sub number** in group N (with 2.1 and 2.3, the new sub is 2.2). If group N has no subs, the new sub is `N.1`. In [row mode](#row-mode), the current row is used instead if that slot is free.
+- `SUPER + CTRL + N` fills the **lowest free sub number** in group N (with 2.1 and 2.3, the new sub is 2.2). If group N has no subs, the new sub is `N.1`. In [row mode](#row-mode), the current row is used instead if that slot is free.
 - Entering a group that has no existing subs (via `SUPER + N`) goes to `N.1`.
 - Keyboard-triggered switches animate on the matching axis: group changes slide horizontally, sub changes slide vertically.
 
@@ -275,11 +286,14 @@ In row mode, horizontal moves keep the **same sub index** instead of using last-
 |---|---|---|
 | `group` | `N` | Same as `SUPER + N` |
 | `movegroup` | `N` | Same as `SUPER + SHIFT + N` |
-| `newsub` | `N` | Same as `SUPER + CTRL + N` |
-| `movenewsub` | `N` | Same as `SUPER + CTRL + SHIFT + N` |
+| `newsub` | `N` \| `next` \| `prev` | `N`: same as `SUPER + CTRL + N`. `next` / `prev`: new sub in the current group, at the nearest free number in that direction |
+| `movenewsub` | `N` \| `next` \| `prev` | Same, moving the focused window there; view follows |
+| `newgroup` | `next` \| `prev` | New group at the nearest unused number in that direction, on sub 1 (row mode: the current row) |
+| `movenewgroup` | `next` \| `prev` | Same, moving the focused window there; view follows |
 | `sub` | `next` \| `prev` \| `S` | Go to the next / previous existing sub (wrapping), or to sub `S` of the current group |
 | `movesub` | `next` \| `prev` \| `S` | Move the focused window there; view follows |
 | `groupcycle` | `next` \| `prev` | Go to the next / previous group with windows (wrapping), on its last-used sub |
+| `movegroupcycle` | `next` \| `prev` | Move the focused window there; view follows |
 | `rowmode` | `on` \| `off` \| `toggle` | Row mode toggle (Lua: no argument = `toggle`) |
 
 ### Lua config
