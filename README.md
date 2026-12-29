@@ -295,6 +295,7 @@ In row mode, horizontal moves keep the **same sub index** instead of using last-
 | `groupcycle` | `next` \| `prev` | Go to the next / previous group with windows (wrapping), on its last-used sub |
 | `movegroupcycle` | `next` \| `prev` | Move the focused window there; view follows |
 | `rowmode` | `on` \| `off` \| `toggle` | Row mode toggle (Lua: no argument = `toggle`) |
+| `click` | `N` | For bars: `group N`, or `newsub N` while `CTRL` is held (a bar can't see modifiers itself) |
 
 ### Lua config
 

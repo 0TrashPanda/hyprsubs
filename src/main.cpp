@@ -341,6 +341,13 @@ static SDispatchResult toNewSub(const std::string& args, bool moveWindow) {
     return go(*N, SUB, AXIS_GROUP, !CUR || *N > CUR->group, moveWindow);
 }
 
+// A click on a group in a bar: group N, or newsub N while CTRL is held. The check is done here because
+// Wayland only sends modifiers to the client with keyboard focus, so a bar can't see them.
+static SDispatchResult clickGroup(const std::string& args) {
+    const bool CTRL{g_pInputManager->getModsFromAllKBs() & Input::HL_MODIFIER_CTRL};
+    return CTRL ? toNewSub(args, false) : toGroup(args, false);
+}
+
 static SDispatchResult groupCycle(const std::string& args, bool moveWindow) {
     const auto ARG = trim(args);
     if (ARG != "next" && ARG != "prev")
@@ -503,6 +510,7 @@ static const std::vector<std::pair<std::string, ActionFn>> ACTIONS = {
     {"newgroup", [](std::string a) { return toNewGroup(a, false); }},
     {"movenewgroup", [](std::string a) { return toNewGroup(a, true); }},
     {"rowmode", [](std::string a) { return rowMode(a); }},
+    {"click", [](std::string a) { return clickGroup(a); }},
 };
 
 static std::string luaArg(lua_State* L, int idx) {
@@ -574,7 +582,7 @@ static void registerLua(HANDLE handle) {
     if (!Config::mgr() || Config::mgr()->type() != Config::CONFIG_LUA)
         return;
 
-    registerLuaDispatchers(handle, std::make_index_sequence<11>{});
+    registerLuaDispatchers(handle, std::make_index_sequence<12>{});
     HyprlandAPI::addLuaFunction(handle, "hyprsubs", "run", &luaRun);
     HyprlandAPI::addLuaFunction(handle, "hyprsubs", "state", &luaState);
 
